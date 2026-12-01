@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Marcador provisional: doctorN.png no estaba en el repositorio.
+     Al añadir la imagen real (doctorN.png), borra este archivo. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/doctorincog" />
