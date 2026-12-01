@@ -31,13 +31,16 @@ import com.google.android.filament.utils.Manipulator
 import io.github.sceneview.Scene
 import io.github.sceneview.SceneView
 import io.github.sceneview.gesture.CameraGestureDetector
+import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
+import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberNodes
 import io.github.sceneview.rememberOnGestureListener
+import kotlin.math.exp
 import kotlin.math.sqrt
 
 private const val MODEL_ASSET = "models/odontograma.glb"
@@ -56,6 +59,9 @@ private const val ORBIT_SPEED = 0.006f
 private const val ZOOM_SPEED = 0.05f
 private const val PINCH_ZOOM_FACTOR = 0.1f
 private const val WHEEL_ZOOM_FACTOR = 2f
+
+// Cuanto más alto, más rápido alcanza la cámara su destino (10–16 es un buen rango).
+private const val CAMERA_SMOOTHING = 12f
 
 private val TOOTH_NAME_REGEX = Regex("""Tooth_(\d{2})""")
 
@@ -82,6 +88,7 @@ fun Odontogram3DView(
     val cameraNode = rememberCameraNode(engine)
     val cameraManipulator = remember { DentalCameraManipulator() }
     val mousePan = remember { MousePanHandler(cameraManipulator) }
+    val cameraSmoother = remember { CameraSmoother() }
     var sceneView by remember { mutableStateOf<SceneView?>(null) }
 
     val modelNode = remember(modelLoader) {
@@ -114,11 +121,10 @@ fun Odontogram3DView(
             onTouchEvent = { event, _ ->
                 mousePan.onTouchEvent(event, sceneView?.height ?: 0)
             },
-            // La cámara sigue siempre al manipulador: así la vista inicial ya es la buena
-            // (sin salto en el primer toque) y la rueda o el botón de centrar funcionan
-            // aunque todavía no se haya tocado la pantalla.
-            onFrame = {
-                cameraNode.transform = cameraManipulator.getTransform()
+            // La cámara sigue al manipulador con suavizado: el giro, el zoom y el
+            // desplazamiento se interpolan en cada fotograma en vez de ir a saltos.
+            onFrame = { frameTimeNanos ->
+                cameraSmoother.apply(frameTimeNanos, cameraManipulator, cameraNode)
             },
             onViewCreated = {
                 sceneView = this
@@ -220,6 +226,11 @@ private class DentalCameraManipulator : CameraGestureDetector.DefaultCameraManip
         }
     }
 
+    /** Lee la posición objetivo de la cámara (ojo, punto al que mira, vector arriba). */
+    fun lookAt(eye: FloatArray, target: FloatArray, up: FloatArray) {
+        manipulator.getLookAt(eye, target, up)
+    }
+
     fun resetView() {
         manipulator.jumpToBookmark(manipulator.homeBookmark)
     }
@@ -230,6 +241,43 @@ private class DentalCameraManipulator : CameraGestureDetector.DefaultCameraManip
         val dy = eye[1] - CAMERA_TARGET.y
         val dz = eye[2] - CAMERA_TARGET.z
         return sqrt(dx * dx + dy * dy + dz * dz)
+    }
+}
+
+/**
+ * Suaviza el movimiento de la cámara: en cada fotograma se acerca una fracción
+ * a la posición que marca el manipulador (interpolación exponencial, independiente
+ * de los FPS). Así el giro y el zoom se ven fluidos y frenan con suavidad al soltar.
+ */
+private class CameraSmoother {
+    private val targetEye = FloatArray(3)
+    private val targetCenter = FloatArray(3)
+    private val targetUp = FloatArray(3)
+    private val eye = FloatArray(3)
+    private val center = FloatArray(3)
+    private val up = FloatArray(3)
+    private var lastFrameNanos = 0L
+
+    fun apply(frameTimeNanos: Long, manipulator: DentalCameraManipulator, cameraNode: CameraNode) {
+        manipulator.lookAt(targetEye, targetCenter, targetUp)
+        if (lastFrameNanos == 0L) {
+            targetEye.copyInto(eye); targetCenter.copyInto(center); targetUp.copyInto(up)
+        } else {
+            val dt = ((frameTimeNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+            val alpha = 1f - exp(-CAMERA_SMOOTHING * dt)
+            for (i in 0..2) {
+                eye[i] += (targetEye[i] - eye[i]) * alpha
+                center[i] += (targetCenter[i] - center[i]) * alpha
+                up[i] += (targetUp[i] - up[i]) * alpha
+            }
+        }
+        lastFrameNanos = frameTimeNanos
+        cameraNode.worldPosition = Position(eye[0], eye[1], eye[2])
+        cameraNode.lookAt(
+            targetWorldPosition = Position(center[0], center[1], center[2]),
+            upDirection = Direction(up[0], up[1], up[2]),
+            smooth = false
+        )
     }
 }
 
