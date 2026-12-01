@@ -464,4 +464,6 @@
         <string name="content_desc_up_min">Pujar minut</string>
         <string name="content_desc_down_min">Baixar minut</string>
 
+    <string name="odontogram_3d_reset">Centrar vista</string>
+    <string name="odontogram_3d_hint">Arrossega per girar · Pessiga per apropar · Dos dits per moure · Toca una dent per seleccionar-la</string>
 </resources>

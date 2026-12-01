@@ -399,4 +399,6 @@
     <string name="content_desc_up_min">Subir minuto</string>
     <string name="content_desc_down_min">Bajar minuto</string>
 
+    <string name="odontogram_3d_reset">Centrar vista</string>
+    <string name="odontogram_3d_hint">Arrastra para girar · Pellizca para acercar · Dos dedos para mover · Toca un diente para seleccionarlo</string>
 </resources>

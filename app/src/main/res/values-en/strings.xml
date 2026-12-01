@@ -407,4 +407,6 @@
     <string name="content_desc_up_min">Increase minute</string>
     <string name="content_desc_down_min">Decrease minute</string>
 
+    <string name="odontogram_3d_reset">Reset view</string>
+    <string name="odontogram_3d_hint">Drag to rotate · Pinch to zoom · Two fingers to pan · Tap a tooth to select it</string>
 </resources>
